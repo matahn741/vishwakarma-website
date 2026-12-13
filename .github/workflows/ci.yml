@@ -29,7 +29,7 @@ jobs:
       MOBILE_JWT_REFRESH_SECRET: ci-only-refresh-secret
       PRODUCT_SMOKE_SLUG: temple-bloom-anklets
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
