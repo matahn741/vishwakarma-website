@@ -28,7 +28,7 @@
     "setup:store": "tsx scripts/setup-store.ts"
   },
   "dependencies": {
-    "@prisma/client": "^5.22.0",
+    "@prisma/client": "^7.10.1",
     "@sentry/nextjs": "^11.27.0",
     "@upstash/ratelimit": "^2.0.5",
     "@upstash/redis": "^1.34.3",
