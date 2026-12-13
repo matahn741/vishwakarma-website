@@ -1,0 +1,2 @@
+import{Redirect}from'expo-router';import{ActivityIndicator,View}from'react-native';import{useAuth}from'../src/auth-context';import{colors}from'../src/theme';
+export default function Index(){const{user,booting,unlockAvailable}=useAuth();if(booting)return <View style={{flex:1,justifyContent:'center'}}><ActivityIndicator color={colors.primary}/></View>;if(user)return <Redirect href="/(tabs)"/>;if(unlockAvailable)return <Redirect href="/login"/>;return <Redirect href="/login"/>}

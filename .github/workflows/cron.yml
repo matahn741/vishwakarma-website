@@ -1,0 +1,95 @@
+name: Scheduled business jobs
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+    - cron: '*/10 * * * *'
+    - cron: '*/30 * * * *'
+    - cron: '0 * * * *'
+    - cron: '30 20 * * *'
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  expire-orders:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '*/5 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Expire unpaid reservations and release stock
+        env: { CRON_SECRET: '${{ secrets.CRON_SECRET }}' }
+        run: |
+          curl --fail --silent --show-error -X POST https://vishwakarmadesigns.in/api/cron/expire-orders -H "Authorization: Bearer $CRON_SECRET"
+  push-reminders:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '*/10 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send staff reminders
+        env: { CRON_SECRET: '${{ secrets.CRON_SECRET }}' }
+        run: |
+          curl --fail --silent --show-error https://vishwakarmadesigns.in/api/mobile/reminders -H "Authorization: Bearer $CRON_SECRET"
+  silver-rate-fetch:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '*/30 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and optionally apply verified rate provider data
+        env: { CRON_SECRET: '${{ secrets.CRON_SECRET }}' }
+        run: |
+          curl --fail --silent --show-error https://vishwakarmadesigns.in/api/cron/silver-rate -H "Authorization: Bearer $CRON_SECRET"
+  courier-tracking:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Poll Shiprocket status
+        env: { CRON_SECRET: '${{ secrets.CRON_SECRET }}' }
+        run: |
+          curl --fail --silent --show-error https://vishwakarmadesigns.in/api/cron/track-shipments -H "Authorization: Bearer $CRON_SECRET"
+  daily-business-alerts:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 21 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Low-stock email alert
+        env: { CRON_SECRET: '${{ secrets.CRON_SECRET }}' }
+        run: |
+          curl --fail --silent --show-error https://vishwakarmadesigns.in/api/cron/low-stock -H "Authorization: Bearer $CRON_SECRET"
+      - name: Five-day delivered-order review requests
+        env: { CRON_SECRET: '${{ secrets.CRON_SECRET }}' }
+        run: |
+          curl --fail --silent --show-error https://vishwakarmadesigns.in/api/cron/review-requests -H "Authorization: Bearer $CRON_SECRET"
+  daily-maintenance:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '30 20 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run maintenance:purge
+        env: { DATABASE_URL: '${{ secrets.DATABASE_URL }}' }
+  encrypted-database-backup:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '30 20 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          aws-region: auto
+      - name: Dump, compress, encrypt, upload and apply retention
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+          BACKUP_R2_ENDPOINT: ${{ secrets.BACKUP_R2_ENDPOINT }}
+          BACKUP_R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y age postgresql-client
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)
+          pg_dump "$DATABASE_URL" --format=custom --compress=9 | age -r "$BACKUP_AGE_RECIPIENT" > "vishwakarma-${stamp}.dump.age"
+          aws s3 cp "vishwakarma-${stamp}.dump.age" "s3://${BACKUP_R2_BUCKET}/postgres/vishwakarma-${stamp}.dump.age" --endpoint-url "$BACKUP_R2_ENDPOINT" --sse AES256
+          cat > lifecycle.json <<'JSON'
+          {"Rules":[{"ID":"delete-after-30-days","Status":"Enabled","Filter":{"Prefix":"postgres/"},"Expiration":{"Days":30}}]}
+          JSON
+          aws s3api put-bucket-lifecycle-configuration --bucket "$BACKUP_R2_BUCKET" --lifecycle-configuration file://lifecycle.json --endpoint-url "$BACKUP_R2_ENDPOINT"
+          rm -f "vishwakarma-${stamp}.dump.age" lifecycle.json
+

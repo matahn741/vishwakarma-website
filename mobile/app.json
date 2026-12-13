@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Vishwakarma Orders",
+    "slug": "vishwakarma-orders",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "vishwakarmaorders",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/vd-icon.png",
+    "splash": {
+      "image": "./assets/vd-splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#B8132B"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vishwakarmadesigns.orders",
+      "infoPlist": {"NSFaceIDUsageDescription": "Unlock Vishwakarma Orders securely."}
+    },
+    "android": {
+      "package": "com.vishwakarmadesigns.orders",
+      "adaptiveIcon": {"foregroundImage": "./assets/vd-icon.png", "backgroundColor": "#B8132B"},
+      "permissions": ["android.permission.POST_NOTIFICATIONS", "android.permission.USE_BIOMETRIC", "android.permission.USE_FINGERPRINT"]
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-notifications", {"icon": "./assets/vd-notification.png", "color": "#B8132B", "sounds": ["./assets/sounds/new-order.wav"]}],
+      "expo-secure-store",
+      "expo-local-authentication",
+      "expo-splash-screen"
+    ],
+    "experiments": {"typedRoutes": true},
+    "extra": {"apiUrl": "https://vishwakarmadesigns.in", "eas": {"projectId": "REPLACE_WITH_EAS_PROJECT_ID"}}
+  }
+}

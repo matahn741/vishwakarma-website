@@ -1,0 +1,4 @@
+import { test, expect } from '@playwright/test';
+test('storefront and checkout are reachable',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:/a little silver/i})).toBeVisible();await page.goto('/checkout');await expect(page.getByRole('heading',{name:/delivery details/i})).toBeVisible();});
+test('health and rates endpoints respond',async({request})=>{const health=await request.get('/api/health');expect(health.ok()).toBeTruthy();expect((await health.json()).database).toBe('ok');const rates=await request.get('/api/rates');expect(rates.ok()).toBeTruthy();});
+test('configured product page renders',async({page})=>{const slug=process.env.PRODUCT_SMOKE_SLUG||'temple-bloom-anklets';const response=await page.goto(`/products/${slug}`);expect(response?.status()).toBe(200);await expect(page.getByRole('heading',{level:1})).toBeVisible();});

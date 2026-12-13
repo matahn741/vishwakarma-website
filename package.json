@@ -1,0 +1,73 @@
+{
+  "name": "vishwakarma-designs",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "setup": "tsx scripts/setup.ts",
+    "doctor": "tsx scripts/doctor.ts",
+    "maintenance:purge": "tsx scripts/purge-expired.ts",
+    "monitor": "tsx scripts/monitor.ts",
+    "summary:daily": "tsx scripts/daily-summary.ts",
+    "alert": "tsx scripts/alert.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install chromium",
+    "prepare": "husky",
+    "dev": "next dev",
+    "build": "prisma migrate deploy && prisma generate && next build",
+    "start": "next start",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "test:pricing": "tsx lib/pricing.test.ts",
+    "test:mobile-api": "vitest run",
+    "check": "npm run lint && npm run typecheck && npm run test:pricing && npm run test:mobile-api && npm --prefix mobile run typecheck && npm --prefix mobile test",
+    "admin:create": "tsx scripts/create-admin.ts",
+    "setup:store": "tsx scripts/setup-store.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "@sentry/nextjs": "^11.27.0",
+    "@upstash/ratelimit": "^2.0.5",
+    "@upstash/redis": "^1.34.3",
+    "@vercel/blob": "^2.9.0",
+    "lucide-react": "^0.468.0",
+    "next": "16.5.0",
+    "next-auth": "^4.24.15",
+    "nodemailer": "^10.6.6",
+    "pdfkit": "^0.21.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.10.2",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pdfkit": "^0.17.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.7.1",
+    "eslint": "^10.16.0",
+    "eslint-config-next": "16.5.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "postcss": "^8.4.49",
+    "prisma": "^5.22.0",
+    "tailwindcss": "^3.4.16",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "overrides": {
+    "zod": "^4.6.6"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,mjs,mts}": "eslint --fix"
+  }
+}

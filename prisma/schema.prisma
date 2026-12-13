@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+enum Role {
+  CUSTOMER
+  SUPER_ADMIN
+  MANAGER
+  STAFF
+}
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  EXPIRED
+}
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAYMENT_CONFIRMED
+  PROCESSING
+  QUALITY_CHECK
+  PACKED
+  SHIPPED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  EXPIRED
+}
+enum PaymentMethod {
+  RAZORPAY
+  BANK_TRANSFER
+}
+enum MakingType {
+  PER_GRAM
+  FIXED
+  PERCENTAGE
+}
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  phone        String?
+  passwordHash String?
+  role         Role      @default(CUSTOMER)
+  addresses    Address[]
+  orders       Order[]
+  deviceTokens DeviceToken[]
+  mobileRefreshTokens MobileRefreshToken[]
+  createdAt    DateTime  @default(now())
+}
+model SilverRate {
+  id          String   @id @default(cuid())
+  purity      String
+  ratePerGram Decimal  @db.Decimal(10, 2)
+  updatedAt   DateTime @default(now())
+  updatedBy   String?
+  pendingRates PendingSilverRate[]
+}
+model PendingSilverRate {
+  id          String   @id @default(cuid())
+  purity      String
+  ratePerGram Decimal  @db.Decimal(10, 2)
+  source      String
+  createdAt   DateTime @default(now())
+  appliedAt   DateTime?
+  silverRateId String?
+  silverRate SilverRate? @relation(fields:[silverRateId],references:[id],onDelete:SetNull)
+  @@index([purity,createdAt])
+  @@index([appliedAt,createdAt])
+}
+model Product {
+  id             String     @id @default(cuid())
+  name           String
+  slug           String     @unique
+  category       String
+  description    String     @db.Text
+  purity         String
+  grossWeight    Decimal    @db.Decimal(8, 3)
+  netWeight      Decimal    @db.Decimal(8, 3)
+  stoneWeight    Decimal?   @db.Decimal(8, 3)
+  makingType     MakingType
+  makingValue    Decimal    @db.Decimal(10, 2)
+  stoneCharges   Decimal    @default(0)
+  hallmarkNumber String?
+  stock          Int        @default(0)
+  sku            String     @unique
+  sizes          String[]
+  images         String[]
+  active         Boolean    @default(true)
+  lowStockThreshold Int      @default(5)
+  createdAt      DateTime   @default(now())
+}
+model Address {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id])
+  fullName  String
+  phone     String
+  email     String
+  house     String
+  street    String
+  landmark  String?
+  city      String
+  state     String
+  pinCode   String
+  type      String
+  isDefault Boolean @default(false)
+}
+model Order {
+  id               String        @id @default(cuid())
+  orderNumber      String        @unique
+  userId           String?
+  user             User?         @relation(fields: [userId], references: [id])
+  status           OrderStatus   @default(PENDING_PAYMENT)
+  paymentStatus    PaymentStatus @default(PENDING)
+  paymentMethod    PaymentMethod
+  bankTransferReference String?
+  subtotal         Decimal       @db.Decimal(12, 2)
+  silverWeight     Decimal       @db.Decimal(10, 3)
+  address          Json
+  rateSnapshot     Json
+  smsConsent       Boolean       @default(false)
+  termsAcceptedAt  DateTime
+  expiresAt        DateTime
+  stockReleasedAt  DateTime?
+  razorpayOrderId  String?       @unique
+  razorpayPaymentId String?
+  webhookEventId   String?       @unique
+  paymentConfirmedBy String?
+  courierName String?
+  awbNumber String?
+  trackingUrl String?
+  expectedDelivery DateTime?
+  shiprocketOrderId String?
+  shiprocketShipmentId String?
+  shippingLabelUrl String?
+  deliveredAt DateTime?
+  reviewRequestedAt DateTime?
+  items            OrderItem[]
+  createdAt        DateTime      @default(now())
+}
+model OrderItem {
+  id            String  @id @default(cuid())
+  orderId       String
+  order         Order   @relation(fields: [orderId], references: [id])
+  productId     String
+  name          String
+  purity        String
+  weight        Decimal @db.Decimal(8, 3)
+  rate          Decimal @db.Decimal(10, 2)
+  silverValue   Decimal @db.Decimal(12, 2)
+  makingCharges Decimal @db.Decimal(12, 2)
+  stoneCharges  Decimal @default(0)
+  finalPrice    Decimal @db.Decimal(12, 2)
+  quantity      Int     @default(1)
+  size          String?
+}
+model Coupon {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  discountType  String
+  discountValue Decimal  @db.Decimal(8, 2)
+  active        Boolean  @default(true)
+  expiresAt     DateTime?
+}
+model Banner {
+  id String @id @default(cuid())
+  title String
+  imageUrl String
+  targetUrl String?
+  active Boolean @default(true)
+  position Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+model ServiceablePin {
+  id String @id @default(cuid())
+  pinCode String @unique
+  active Boolean @default(true)
+  note String?
+  createdAt DateTime @default(now())
+}
+model StoreSetting {
+  key String @id
+  value Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+model AuditLog {
+  id String @id @default(cuid())
+  actorId String
+  action String
+  entity String
+  entityId String?
+  payload Json?
+  createdAt DateTime @default(now())
+  @@index([actorId, createdAt])
+  @@index([entity, entityId])
+}
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+}
+
+model DeviceToken {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expoPushToken String   @unique
+  platform      String
+  lastSeenAt    DateTime @default(now())
+  isActive      Boolean  @default(true)
+  remindersEnabled Boolean @default(false)
+  soundEnabled   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  @@index([userId, isActive])
+}
+
+model MobileRefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, expiresAt])
+}
+
+
+

@@ -1,0 +1,85 @@
+name: Vishwakarma Orders mobile
+on:
+  push:
+    tags: ['app-v*', 'app-prod-v*']
+    branches: [main]
+    paths: ['mobile/**']
+  workflow_dispatch:
+    inputs:
+      production:
+        description: Build and submit Android AAB to Google Play
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  mobile-tests:
+    if: startsWith(github.ref, 'refs/tags/app-v') || startsWith(github.ref, 'refs/tags/app-prod-v') || github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && github.event_name == 'push')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci --legacy-peer-deps
+      - run: npm run typecheck
+      - run: npm test
+      - name: Set app version from release tag
+        if: startsWith(github.ref, 'refs/tags/app-v') || startsWith(github.ref, 'refs/tags/app-prod-v')
+        run: node scripts/set-release-version.mjs
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: OTA update for JavaScript-only main branch changes
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          files=$(git diff --name-only HEAD^ HEAD)
+          if [ -z "$files" ]; then exit 0; fi
+          if echo "$files" | grep -Ev '^mobile/|^mobile/(app\.json|eas\.json|package(-lock)?\.json|assets/|android/|ios/)' >/dev/null; then echo 'Non-mobile changes included; skipping OTA.'; exit 0; fi
+          if echo "$files" | grep -E '^mobile/(app\.json|eas\.json|package(-lock)?\.json|assets/|android/|ios/)' >/dev/null; then echo 'Native/configuration changes require a new binary; skipping OTA.'; exit 0; fi
+          npx eas-cli update --branch production --message "GitHub ${GITHUB_SHA}" --non-interactive --environment production
+      - name: Build preview APK
+        if: startsWith(github.ref, 'refs/tags/app-v') && !startsWith(github.ref, 'refs/tags/app-prod-v') || (github.event_name == 'workflow_dispatch' && !inputs.production)
+        run: npx eas-cli build --platform android --profile preview --non-interactive --no-wait --json > eas-build.json
+      - name: Wait for preview APK and attach to GitHub release
+        if: startsWith(github.ref, 'refs/tags/app-v') && !startsWith(github.ref, 'refs/tags/app-prod-v') || (github.event_name == 'workflow_dispatch' && !inputs.production)
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          set -euo pipefail
+          id=$(node -e "const x=require('./eas-build.json');process.stdout.write((Array.isArray(x)?x[0]:x).id)")
+          for i in $(seq 1 120); do
+            info=$(npx eas-cli build:view "$id" --json)
+            status=$(printf '%s' "$info" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).status))")
+            [ "$status" = 'FINISHED' ] && break
+            [ "$status" = 'ERRORED' ] && { echo 'EAS build failed'; exit 1; }
+            sleep 30
+          done
+          npx eas-cli build:download --id "$id" --path vishwakarma-orders.apk
+          gh release create "$GITHUB_REF_NAME" vishwakarma-orders.apk --title "Vishwakarma Orders $GITHUB_REF_NAME" --notes "Automated EAS preview APK build."
+      - name: Build production AAB and submit on production tag
+        if: startsWith(github.ref, 'refs/tags/app-prod-v') || (github.event_name == 'workflow_dispatch' && inputs.production)
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SERVICE_ACCOUNT_KEY_PATH: /tmp/google-play-service-account.json
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node -e "require('fs').writeFileSync(process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH,process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON,{mode:0o600})"
+          npx eas-cli build --platform android --profile production --non-interactive --no-wait --json > eas-build.json
+          id=$(node -e "const x=require('./eas-build.json');process.stdout.write((Array.isArray(x)?x[0]:x).id)")
+          for i in $(seq 1 120); do
+            info=$(npx eas-cli build:view "$id" --json)
+            status=$(printf '%s' "$info" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).status))")
+            [ "$status" = 'FINISHED' ] && break
+            [ "$status" = 'ERRORED' ] && { echo 'EAS build failed'; exit 1; }
+            sleep 30
+          done
+          npx eas-cli build:download --id "$id" --path vishwakarma-orders.aab
+          gh release create "$GITHUB_REF_NAME" vishwakarma-orders.aab --title "Vishwakarma Orders $GITHUB_REF_NAME" --notes "Production AAB built by EAS."
+          npx eas-cli submit --platform android --profile production --path vishwakarma-orders.aab --non-interactive
+          rm -f "$GOOGLE_SERVICE_ACCOUNT_KEY_PATH"
+

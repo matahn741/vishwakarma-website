@@ -1,0 +1,10 @@
+{
+  "cli": {"version": ">= 16.0.0", "appVersionSource": "remote"},
+  "build": {
+    "preview": {"distribution": "internal", "autoIncrement": true, "android": {"buildType": "apk"}, "channel": "preview"},
+    "production": {"autoIncrement": true, "android": {"buildType": "app-bundle"}, "channel": "production"}
+  },
+  "submit": {
+    "production": {"android": {"serviceAccountKeyPath": "$GOOGLE_SERVICE_ACCOUNT_KEY_PATH", "track": "internal"}}
+  }
+}
