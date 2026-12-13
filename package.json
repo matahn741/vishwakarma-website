@@ -34,7 +34,7 @@
     "@upstash/redis": "^1.34.3",
     "@vercel/blob": "^2.9.0",
     "lucide-react": "^0.468.0",
-    "next": "16.5.0",
+    "next": "16.5.1",
     "next-auth": "^4.24.15",
     "nodemailer": "^10.6.6",
     "pdfkit": "^0.21.0",
